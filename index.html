@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Front-End Journey</title>
+<style>
+:root{color-scheme:light;--bg:#eef3f8;--card:#fff;--ink:#14283d;--mute:#53687e;--line:#cbd8e5;--go:#0b7a5c;--hi:#ffcf4a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1b28;--card:#182838;--ink:#e8f0f8;--mute:#9fb3c8;--line:#31465c;--go:#3ccf9f;--hi:#d9a514}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{margin:8px 0;font-size:2rem}
+h2{margin:28px 0 8px;font-size:1.3rem}
+section.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+.top{position:sticky;top:0;background:var(--bg);padding:8px 0;border-bottom:3px solid var(--hi)}
+.pct{font-size:2.6rem;font-weight:800}
+progress{width:100%;height:16px;accent-color:var(--go)}
+label{display:flex;gap:10px;padding:7px 0;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;flex:none;accent-color:var(--go)}
+input:checked+span{color:var(--mute);text-decoration:line-through}
+small{display:block;color:var(--mute)}
+a{color:var(--go)}
+button,input[type=time]{font:inherit;padding:6px 10px}
+.row{border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main>
+<h1>My front-end journey</h1>
+<div class="top">
+  <span class="pct" id="pct">0%</span> <span id="count"></span>
+  <progress id="bar" max="100" value="0" aria-label="Overall progress"></progress>
+  <div id="next"></div>
+</div>
+
+<h2>This week</h2>
+<p>Evening start time: <input type="time" id="start" value="20:00"></p>
+<section class="box" id="week"></section>
+<p><span id="weekpct"></span> <button id="reset">Start a new week</button></p>
+
+<h2>Milestones</h2>
+<p>Tick one only when you can do it without copying a tutorial.</p>
+<div id="stages"></div>
+</main>
+
+<script>
+// Weekly plan: [day, minutes after start, length in minutes, task]
+const week = [
+  ["Monday",0,90,"freeCodeCamp: new lessons"],
+  ["Tuesday",0,90,"freeCodeCamp: new lessons"],
+  ["Wednesday",0,90,"YouTube tutorial on this week's topic, typing along"],
+  ["Thursday",0,90,"freeCodeCamp: new lessons"],
+  ["Friday",0,90,"freeCodeCamp: workshop or lab"],
+  ["Saturday",0,60,"Light review: redo something from memory"],
+  ["Sunday",null,0,"9:00–12:00 build a project. 2:00–4:00 fix it, publish it, plan next week"]
+];
+
+// Stages: [title, [[milestone, proof, estimated weeks]]]
+const stages = [
+  ["HTML", [
+    ["HTML basics","Build a page with headings, links, images and lists",3],
+    ["Forms and tables","Build a registration form",2],
+    ["Semantic HTML and accessibility","Rebuild a page using semantic tags",2]]],
+  ["CSS", [
+    ["CSS basics and box model","Style a profile card",3],
+    ["Flexbox and Grid","Build a photo gallery",4],
+    ["Responsive design","Make a page work on phone and laptop",3],
+    ["Responsive Web Design certification","Finish the required projects and exam",3]]],
+  ["JavaScript", [
+    ["Variables, conditions, loops","Build a grade calculator",5],
+    ["Functions, arrays, objects","Build a to-do list's data logic",5],
+    ["DOM and events","Make the to-do list work on screen",4],
+    ["Fetching data and JavaScript certification","Show data from an API, then finish certification work",6]]],
+  ["Tools and libraries", [
+    ["Git and GitHub","Put your projects online",2],
+    ["React basics","Rebuild the to-do list in React",6]]],
+  ["Showcase", [
+    ["Portfolio website","Publish it with your three best projects",3]]]
+];
+
+const KEY = "frontend-tracker-v1";
+let state = {done:{}, days:{}, start:"20:00"};
+try { Object.assign(state, JSON.parse(localStorage.getItem(KEY))); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} };
+const $ = id => document.getElementById(id);
+
+function time(mins){
+  const [h,m] = state.start.split(":").map(Number);
+  const t = (h*60 + m + mins) % 1440;
+  const hh = Math.floor(t/60);
+  return (hh%12 || 12) + ":" + String(t%60).padStart(2,"0") + (hh<12 ? " a.m." : " p.m.");
+}
+
+function box(checked, title, note, onChange){
+  const label = document.createElement("label");
+  label.className = "row";
+  label.innerHTML = `<input type="checkbox"><span><b>${title}</b><small>${note}</small></span>`;
+  const input = label.querySelector("input");
+  input.checked = checked;
+  input.onchange = () => { onChange(input.checked); save(); render(); };
+  return label;
+}
+
+function render(){
+  $("start").value = state.start;
+  $("week").replaceChildren(...week.map(([day,off,len,task]) => {
+    const when = off === null ? "" : `${time(off)} – ${time(off+len)}. `;
+    return box(!!state.days[day], day, when + task, v => state.days[day] = v);
+  }));
+  const d = week.filter(w => state.days[w[0]]).length;
+  $("weekpct").textContent = `Week: ${Math.round(d/week.length*100)}% (${d} of 7 sessions)`;
+
+  let total = 0, done = 0, next = "";
+  const open = [...document.querySelectorAll("details")].map(x => x.open);
+  $("stages").replaceChildren(...stages.map(([name,items], i) => {
+    const el = document.createElement("details");
+    el.open = open[i] ?? i === 0;
+    const n = items.filter(m => state.done[m[0]]).length;
+    el.innerHTML = `<summary><b>${name}: ${Math.round(n/items.length*100)}%</b></summary>`;
+    items.forEach(([title,proof,weeks]) => {
+      total++;
+      const date = state.done[title];
+      if (date) done++; else next ||= title;
+      const q = encodeURIComponent(title + " tutorial for beginners");
+      el.append(box(!!date, title,
+        `${proof}. About ${weeks} weeks.` + (date ? ` Completed ${date}.` : ""),
+        v => v ? state.done[title] = new Date().toLocaleDateString() : delete state.done[title]));
+      const a = document.createElement("a");
+      a.href = "https://www.youtube.com/results?search_query=" + q;
+      a.target = "_blank";
+      a.textContent = "Find a YouTube tutorial";
+      el.append(a);
+    });
+    const wrap = document.createElement("section");
+    wrap.className = "box";
+    wrap.append(el);
+    return wrap;
+  }));
+  const p = Math.round(done/total*100);
+  $("pct").textContent = p + "%";
+  $("bar").value = p;
+  $("count").textContent = `${done} of ${total} milestones`;
+  $("next").textContent = next ? "Next: " + next : "All milestones complete. Well done!";
+}
+
+$("start").onchange = e => { state.start = e.target.value || "20:00"; save(); render(); };
+$("reset").onclick = () => { state.days = {}; save(); render(); };
+render();
+</script>
+<p style="text-align:center"><a href="https://www.freecodecamp.org/learn" target="_blank">Open freeCodeCamp</a></p>
+</body>
+</html>
